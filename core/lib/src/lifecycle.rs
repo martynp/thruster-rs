@@ -8,6 +8,9 @@ use crate::outcome::Outcome;
 use crate::form::Form;
 use crate::{route, catcher, Rocket, Orbit, Request, Response, Data};
 
+#[cfg(feature = "cache-unstable")]
+use crate::cache::CacheResponse;
+
 // A token returned to force the execution of one method before another.
 pub(crate) struct RequestToken;
 
@@ -202,14 +205,77 @@ impl Rocket<Orbit> {
         // Go through all matching routes until we fail or succeed or run out of
         // routes to try, in which case we forward with the last status.
         let mut status = Status::NotFound;
+
+        #[cfg(feature = "cache-unstable")]
+        let now = std::time::Instant::now();
+
         for route in self.router.route(request) {
             // Retrieve and set the requests parameters.
             route.trace_info();
             request.set_route(route);
 
+            #[cfg(feature = "cache-unstable")]
+            if route.cache.is_some() {
+                if let Some(name) = &route.name {
+                    // Match the cached request
+                    if let Some(cached) = self.cache.get(&name.to_string()) {
+                        let cached = cached.get(&None).unwrap();
+                        if cached.expires > now {
+                            let body = cached.body.to_owned();
+                            return Outcome::Success(
+                                Response::build()
+                                    .status(cached.status)
+                                    .sized_body(body.len(), std::io::Cursor::new(body))
+                                    .finalize()
+                            );
+                        } else {
+                            println!("expired");
+                        }
+                    }
+                }
+            }
+
             let name = route.name.as_deref();
-            let outcome = catch_handle(name, || route.handler.handle(request, data)).await
+            let mut outcome = catch_handle(name, || route.handler.handle(request, data)).await
                 .unwrap_or(Outcome::Error(Status::InternalServerError));
+            
+            #[cfg(feature = "cache-unstable")]
+            if route.cache.is_some() {
+                match outcome {
+                    Outcome::Success(mut cont) => {
+                        if let Ok(body) = cont.body_mut().to_bytes().await {
+
+                            let cached_response = CacheResponse { 
+                                    status: cont.status().to_owned(),
+                                    //headers: cont.headers().to_owned(),
+                                    body: body.to_owned(),
+                                    expires: now.checked_add(std::time::Duration::from_secs(route.cache.expect("Cache time was none") as u64)).expect("Add failed"),
+                                };
+
+                            if let Some(cache_name) = self.cache.get(name.unwrap()) {
+
+                                cache_name.insert(None, cached_response);
+
+                            } else {
+                                self.cache.insert(name.unwrap().to_string(), dashmap::DashMap::new());
+                                self.cache.get(name.unwrap()).unwrap().insert(None, cached_response);
+                            }
+
+
+                            return Outcome::Success(
+                                Response::build()
+                                    .status(cont.status())
+                                    .sized_body(body.len(), std::io::Cursor::new(body))
+                                    .finalize()
+                            );
+                        } else {
+                            return Outcome::Error(Status::InternalServerError);
+                        }
+                    },
+                    Outcome::Error(_) => return outcome,
+                    Outcome::Forward(forwarded) => return Outcome::Forward((forwarded.0, forwarded.1)),
+                }
+            }
 
             // Check if the request processing completed (Some) or if the
             // request needs to be forwarded. If it does, continue the loop

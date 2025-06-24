@@ -657,6 +657,8 @@ impl Rocket<Ignite> {
             config: self.0.config,
             state: self.0.state,
             shutdown: self.0.shutdown,
+            #[cfg(feature = "cache-unstable")]
+            cache: dashmap::DashMap::new(),
         })
     }
 

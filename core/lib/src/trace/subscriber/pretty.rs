@@ -96,7 +96,7 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for RocketFmt<Pretty> {
                     base.paint(style.primary().underline()),
                     relative.paint(style.primary()),
                 )?;
-
+                
                 if let Some(name) = data.get("name") {
                     write!(f, " ({}", name.paint(style.bold().bright()))?;
 
@@ -105,6 +105,11 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for RocketFmt<Pretty> {
                     }
 
                     write!(f, ")")?;
+                }
+                
+                #[cfg(feature = "cache-unstable")]
+                if let Some(cache) = &data.get("cache") {
+                    write!(f, " [cache: {} seconds]", cache.paint(style.bright_green()) )?;
                 }
 
                 Ok(())

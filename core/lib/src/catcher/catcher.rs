@@ -130,6 +130,9 @@ pub struct Catcher {
 
     /// The catcher's file, line, and column location.
     pub(crate) location: Option<(&'static str, u32, u32)>,
+
+    #[cfg(feature = "cache-unstable")]
+    pub(crate) cache: Option<usize>,
 }
 
 // The rank is computed as -(number of nonempty segments in base) => catchers
@@ -190,6 +193,8 @@ impl Catcher {
             rank: rank(uri::Origin::root().path()),
             code,
             location: None,
+            #[cfg(feature = "cache-unstable")]
+            cache: None,
         }
     }
 
@@ -349,6 +354,17 @@ impl From<StaticInfo> for Catcher {
 
 impl fmt::Debug for Catcher {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+
+        #[cfg(feature = "cache-unstable")]
+        return f.debug_struct("Catcher")
+            .field("name", &self.name)
+            .field("base", &self.base)
+            .field("code", &self.code)
+            .field("rank", &self.rank)
+            .field("cache", &self.cache)
+            .finish();
+
+        #[cfg(not(feature = "cache-unstable"))]
         f.debug_struct("Catcher")
             .field("name", &self.name)
             .field("base", &self.base)

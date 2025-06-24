@@ -152,7 +152,7 @@ mod test {
     {
         let mut router = Router::new();
         for (rank, route) in routes {
-            let route = Route::ranked(rank, Get, route, dummy_handler);
+            let route = Route::ranked(rank, None, Get, route, dummy_handler);
             router.routes.push(route);
         }
 

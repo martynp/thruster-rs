@@ -121,5 +121,7 @@ phases! {
         pub(crate) state: TypeMap![Send + Sync],
         pub(crate) shutdown: Stages,
         pub(crate) endpoints: Vec<Endpoint>,
+        #[cfg(feature = "cache-unstable")]
+        pub(crate) cache: dashmap::DashMap<String, dashmap::DashMap<Option<String>, crate::cache::CacheResponse>>,
     }
 }

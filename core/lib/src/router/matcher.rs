@@ -232,7 +232,7 @@ mod tests {
 
     fn req_matches_route(a: &'static str, b: &'static str) -> bool {
         let client = Client::debug_with(vec![]).expect("client");
-        let route = Route::ranked(0, Get, b, dummy_handler);
+        let route = Route::ranked(0, None, Get, b, dummy_handler);
         route.matches(&client.get(a))
     }
 

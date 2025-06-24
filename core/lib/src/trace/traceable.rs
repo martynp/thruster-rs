@@ -139,6 +139,12 @@ impl Trace for Config {
 
 impl Trace for Route {
     fn trace(&self, level: Level) {
+
+        #[cfg(not(feature = "cache-unstable"))]
+        let cache = 0;
+        #[cfg(feature = "cache-unstable")]
+        let cache = self.cache;
+
         event! { level, "route",
             name = self.name.as_ref().map(|n| &**n),
             rank = self.rank,
@@ -153,6 +159,7 @@ impl Trace for Route {
             location = self.location.as_ref()
                 .map(|(file, line, _)| Formatter(move |f| write!(f, "{file}:{line}")))
                 .map(display),
+            cache = cache,
         }
 
         event! { Level::DEBUG, "sentinels",

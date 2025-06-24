@@ -172,6 +172,8 @@ pub struct Route {
     pub uri: RouteUri<'static>,
     /// The rank of this route. Lower ranks have higher priorities.
     pub rank: isize,
+    #[cfg(feature = "cache-unstable")]
+    pub cache: Option<usize>,
     /// The media type this route matches against, if any.
     pub format: Option<MediaType>,
     /// The discovered sentinels.
@@ -208,7 +210,7 @@ impl Route {
     /// ```
     #[track_caller]
     pub fn new<M: Into<Option<Method>>, H: Handler>(method: M, uri: &str, handler: H) -> Route {
-        Route::ranked(None, method.into(), uri, handler)
+        Route::ranked(None, None, method.into(), uri, handler)
     }
 
     /// Creates a new route with the given rank, method, path, and handler with
@@ -242,13 +244,15 @@ impl Route {
     /// assert_eq!(foo.uri, "/foo?bar");
     /// ```
     #[track_caller]
-    pub fn ranked<M, H, R>(rank: R, method: M, uri: &str, handler: H) -> Route
+    pub fn ranked<M, H, R, N>(rank: R, _cache: N, method: M, uri: &str, handler: H) -> Route
         where M: Into<Option<Method>>,
               H: Handler + 'static,
               R: Into<Option<isize>>,
+              N: Into<Option<usize>>,
     {
         let uri = RouteUri::new("/", uri);
         let rank = rank.into().unwrap_or_else(|| uri.default_rank());
+
         Route {
             name: None,
             format: None,
@@ -257,6 +261,8 @@ impl Route {
             location: None,
             method: method.into(),
             rank,
+            #[cfg(feature = "cache-unstable")]
+            cache: _cache.into(),
             uri,
         }
     }
@@ -350,6 +356,17 @@ impl Route {
 
 impl fmt::Debug for Route {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        #[cfg(feature = "cache-unstable")]
+        return f.debug_struct("Route")
+            .field("name", &self.name)
+            .field("method", &self.method)
+            .field("uri", &self.uri)
+            .field("rank", &self.rank)
+            .field("cache", &self.cache)
+            .field("format", &self.format)
+            .finish();
+
+        #[cfg(not(feature = "cache-unstable"))]
         f.debug_struct("Route")
             .field("name", &self.name)
             .field("method", &self.method)
@@ -375,6 +392,8 @@ pub struct StaticInfo {
     pub handler: for<'r> fn(&'r crate::Request<'_>, crate::Data<'r>) -> BoxFuture<'r>,
     /// The route's rank, if any.
     pub rank: Option<isize>,
+
+    pub cache: Option<usize>,
     /// Route-derived sentinels, if any.
     /// This isn't `&'static [SentryInfo]` because `type_name()` isn't `const`.
     pub sentinels: Vec<Sentry>,
@@ -393,6 +412,8 @@ impl From<StaticInfo> for Route {
             method: info.method,
             handler: Box::new(info.handler),
             rank: info.rank.unwrap_or_else(|| uri.default_rank()),
+            #[cfg(feature = "cache-unstable")]
+            cache: info.cache,
             format: info.format,
             sentinels: info.sentinels.into_iter().collect(),
             location: Some(info.location),

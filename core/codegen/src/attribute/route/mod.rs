@@ -400,6 +400,11 @@ fn codegen_route(route: Route) -> Result<TokenStream> {
     let rank = Optional(route.attr.rank);
     let format = Optional(route.attr.format.as_ref());
 
+    #[cfg(feature = "cache-unstable")]
+    let cache = Optional(route.attr.cache);
+    #[cfg(not(feature = "cache-unstable"))]
+    let cache : Optional<isize> = Optional(None);
+
     Ok(quote! {
         #handler_fn
 
@@ -421,7 +426,6 @@ fn codegen_route(route: Route) -> Result<TokenStream> {
                         #(#param_guards)*
                         #query_guards
                         #data_guard
-
                         #responder_outcome
                     })
                 }
@@ -433,6 +437,7 @@ fn codegen_route(route: Route) -> Result<TokenStream> {
                     handler: monomorphized_function,
                     format: #format,
                     rank: #rank,
+                    cache: #cache,
                     sentinels: #sentinels,
                     location: (::core::file!(), ::core::line!(), ::core::column!()),
                 }
@@ -490,6 +495,8 @@ fn incomplete_route(
         data: method_attribute.data,
         format: method_attribute.format,
         rank: method_attribute.rank,
+        #[cfg(feature = "cache-unstable")]
+        cache: method_attribute.cache,
     };
 
     codegen_route(Route::from(attribute, function)?)

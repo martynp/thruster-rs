@@ -225,7 +225,7 @@ mod tests {
 
     fn dummy_route(ranked: bool, method: impl Into<Option<Method>>, uri: &'static str) -> Route {
         let method = method.into().unwrap_or(Get);
-        Route::ranked((!ranked).then(|| 0), method, uri, dummy_handler)
+        Route::ranked((!ranked).then(|| 0), None, method, uri, dummy_handler)
     }
 
     macro_rules! assert_collision {

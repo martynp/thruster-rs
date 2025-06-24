@@ -327,7 +327,7 @@ impl FileServer {
 
 impl From<FileServer> for Vec<Route> {
     fn from(server: FileServer) -> Self {
-        let mut route = Route::ranked(server.rank, Method::Get, "/<path..>", server);
+        let mut route = Route::ranked(server.rank,  None, Method::Get, "/<path..>", server);
         route.name = Some("FileServer".into());
         vec![route]
     }

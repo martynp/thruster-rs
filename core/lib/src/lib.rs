@@ -125,6 +125,9 @@ pub use time;
 pub use tracing;
 pub use either;
 
+#[cfg(feature = "cache-unstable")]
+pub mod cache;
+
 #[macro_use]
 pub mod trace;
 #[macro_use]

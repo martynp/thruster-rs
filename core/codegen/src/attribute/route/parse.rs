@@ -48,6 +48,8 @@ pub struct Attribute {
     pub data: Option<SpanWrapped<Dynamic>>,
     pub format: Option<MediaType>,
     pub rank: Option<isize>,
+    #[cfg(feature = "cache-unstable")]
+    pub cache: Option<usize>,
 }
 
 /// The parsed `#[method(..)]` (e.g, `get`, `put`, etc.) attribute.
@@ -58,6 +60,8 @@ pub struct MethodAttribute {
     pub data: Option<SpanWrapped<Dynamic>>,
     pub format: Option<MediaType>,
     pub rank: Option<isize>,
+    #[cfg(feature = "cache-unstable")]
+    pub cache: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -69,7 +73,12 @@ pub struct RouteUri {
 
 impl FromMeta for RouteUri {
     fn from_meta(meta: &devise::MetaItem) -> Result<Self> {
+
+        dbg!(&meta);
+
         let string = crate::proc_macro_ext::StringLit::from_meta(meta)?;
+
+        dbg!(&string.0);
 
         let origin = Origin::parse_route(&string)
             .map_err(|e| {
